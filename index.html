@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Measurement System - MMNE Lab</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #333; }
+        
+        /* Landing Page */
+        .landing-container { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; text-align: center; }
+        .landing-header { color: white; margin-bottom: 60px; }
+        .landing-header h1 { font-size: 3em; font-weight: 700; margin-bottom: 15px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .landing-header h2 { font-size: 1.5em; font-weight: 400; opacity: 0.95; }
+        
+        .mode-selection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 350px)); gap: 30px; max-width: 1200px; justify-content: center; }
+        .mode-card { background: white; border-radius: 20px; padding: 40px 30px; cursor: pointer; transition: all 0.4s; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .mode-card:hover { transform: translateY(-10px) scale(1.02); box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .mode-icon { font-size: 4em; margin-bottom: 20px; display: block; }
+        .mode-title { font-size: 1.8em; font-weight: 700; color: #1e3c72; margin-bottom: 15px; }
+        .mode-description { font-size: 1em; color: #666; line-height: 1.6; margin-bottom: 20px; }
+        .mode-features { text-align: left; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0; }
+        .feature-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.9em; color: #555; }
+        .feature-item::before { content: '✓'; color: #28a745; font-weight: bold; font-size: 1.2em; }
+        
+        /* App Container */
+        .app-container { display: none; }
+        .app-container.active { display: block; }
+        
+        .header { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); color: white; padding: 25px; text-align: center; position: sticky; top: 0; z-index: 100; }
+        .back-button { position: absolute; left: 25px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.2); border: 2px solid white; color: white; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.3s; }
+        .back-button:hover { background: white; color: #2c5364; }
+        
+        .main-container { max-width: 1400px; margin: 20px auto; padding: 0 20px; }
+        .card { background: white; border-radius: 12px; padding: 25px; margin-bottom: 20px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); }
+        .card-title { font-size: 1.3em; font-weight: 600; color: #1e3c72; border-bottom: 2px solid #2a5298; margin-bottom: 15px; padding-bottom: 5px; }
+        
+        .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 0.85em; font-weight: 600; }
+        select, input[type="number"], input[type="text"] { padding: 8px; border: 1px solid #ccc; border-radius: 5px; }
+        
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; color: white; transition: all 0.3s; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        
+        .status-indicator { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; background: #f0f0f0; margin-bottom: 10px; }
+        .status-indicator.connected { background: #d4edda; color: #155724; }
+        
+        .chart-container { height: 450px; position: relative; }
+        .data-table-wrapper { max-height: 400px; overflow-y: auto; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th { background: #667eea; color: white; padding: 12px; position: sticky; top: 0; z-index: 10; }
+        td { padding: 10px; border-bottom: 1px solid #eee; text-align: center; }
+        .error-row { background-color: rgba(220, 53, 69, 0.1); }
+        
+        /* Modal */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); }
+        .modal-content { background: white; margin: 5% auto; padding: 30px; border-radius: 12px; width: 90%; max-width: 650px; max-height: 85vh; overflow-y: auto; }
+        .modal-header { font-size: 1.5em; font-weight: bold; margin-bottom: 20px; color: #1e3c72; border-bottom: 2px solid #2a5298; padding-bottom: 10px; }
+        .close-modal { float: right; font-size: 28px; font-weight: bold; cursor: pointer; color: #999; }
+        .close-modal:hover { color: #333; }
+        
+        .filename-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #667eea; }
+        .filename-preview { background: white; padding: 12px; border-radius: 5px; margin-top: 10px; font-family: monospace; border: 1px solid #ccc; font-weight: bold; }
+        .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+        .export-btn { padding: 12px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; color: white; }
+        .naming-template { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .template-chip { padding: 6px 12px; background: #667eea; color: white; border-radius: 20px; font-size: 0.85em; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <!-- Landing Page -->
+    <div class="landing-container" id="landingPage">
+        <div class="landing-header">
+            <h1>Measurement System</h1>
+            <h2>MMNE Lab, BITS Pilani, Hyderabad</h2>
+        </div>
+        
+        <div class="mode-selection-grid">
+            <div class="mode-card" onclick="selectMode('iv')">
+                <span class="mode-icon">📊</span>
+                <h3 class="mode-title">IV Characterization</h3>
+                <p class="mode-description">Measure and analyze current-voltage characteristics with advanced error correction</p>
+                <div class="mode-features">
+                    <div class="feature-item">Real-time data acquisition</div>
+                    <div class="feature-item">Outlier detection & filtering</div>
+                    <div class="feature-item">Dual chart visualization</div>
+                </div>
+            </div>
+            
+            <div class="mode-card" onclick="selectMode('dose')">
+                <span class="mode-icon">☢️</span>
+                <h3 class="mode-title">Dose Measurement</h3>
+                <p class="mode-description">Precise radiation dose measurement with baseline correction</p>
+                <div class="mode-features">
+                    <div class="feature-item">Baseline calibration</div>
+                    <div class="feature-item">Dose rate calculation</div>
+                    <div class="feature-item">Live dose tracking</div>
+                </div>
+            </div>
+            
+            <div class="mode-card" onclick="selectMode('resistance')">
+                <span class="mode-icon">⚡</span>
+                <h3 class="mode-title">Resistance Measurement</h3>
+                <p class="mode-description">Real-time resistance characterization with comparison plotting</p>
+                <div class="mode-features">
+                    <div class="feature-item">R-V characterization</div>
+                    <div class="feature-item">Upload baseline comparison</div>
+                    <div class="feature-item">Dual plot overlay</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- IV Mode -->
+    <div class="app-container" id="ivMode">
+        <div class="header">
+            <button class="back-button" onclick="backToLanding()">← Back</button>
+            <h1>IV Characterization System</h1>
+            <h2>MMNE Lab, BITS Pilani, Hyderabad</h2>
+        </div>
+
+        <div class="main-container">
+            <div class="card">
+                <div class="card-title">Hardware Connectivity</div>
+                <div class="status-indicator disconnected" id="ivStatusIndicator">
+                    <span id="ivStatusText">Disconnected</span> • <span id="ivDeviceName">-</span>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap: wrap;">
+                    <button class="btn" style="background:#667eea;" onclick="connectBluetooth()">Connect BLE</button>
+                    <button class="btn" style="background:#dc3545;" onclick="clearData()">Clear All Data</button>
+                    <button class="btn" style="background:#28a745;" onclick="showExportModal()">Export Data</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Error Correction & Filtering</div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label><input type="checkbox" id="enableOutlierRemoval" checked onchange="updatePlots()"> Remove Outliers</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Outlier Threshold (σ)</label>
+                        <input type="number" id="outlierThreshold" value="3" step="0.5" min="1" max="10" onchange="updatePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="enableMovingAverage" onchange="updatePlots()"> Moving Average</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Window Size</label>
+                        <input type="number" id="windowSize" value="5" step="1" min="3" max="20" onchange="updatePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="enableMedianFilter" onchange="updatePlots()"> Median Filter</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Median Window</label>
+                        <input type="number" id="medianWindow" value="5" step="2" min="3" max="15" onchange="updatePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="enableRangeFilter" checked onchange="updatePlots()"> Range Filter</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Max Current (mA)</label>
+                        <input type="number" id="maxCurrentLimit" value="1000" step="10" onchange="updatePlots()">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Total Points</div><div style="font-size: 1.5em; font-weight: bold; color: #1e3c72;" id="statTotal">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Valid Points</div><div style="font-size: 1.5em; font-weight: bold; color: #28a745;" id="statValid">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Filtered Out</div><div style="font-size: 1.5em; font-weight: bold; color: #dc3545;" id="statFiltered">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Error Rate</div><div style="font-size: 1.5em; font-weight: bold; color: #ffc107;" id="statErrorRate">0%</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Axis Scaling</div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label>X-Axis</label>
+                        <select id="xAxisColumn" onchange="updatePlots()">
+                            <option value="outputVoltage" selected>Output Voltage</option>
+                            <option value="inputVoltage">Input Voltage</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>X Unit</label>
+                        <select id="xUnit" onchange="updatePlots()">
+                            <option value="1e12">pV</option><option value="1e9">nV</option>
+                            <option value="1e6">µV</option><option value="1000">mV</option><option value="1" selected>V</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>X Min</label><input type="number" id="xMin" value="0" onchange="updatePlots()"></div>
+                    <div class="form-group"><label>X Max</label><input type="number" id="xMax" value="5" onchange="updatePlots()"></div>
+                </div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label>Y-Axis</label>
+                        <select id="yAxisColumn" onchange="updatePlots()">
+                            <option value="outputCurrent" selected>Output Current</option>
+                            <option value="outputVoltage">Output Voltage</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Y Unit</label>
+                        <select id="yUnit" onchange="updatePlots()">
+                            <option value="1e9">pA</option><option value="1e6">nA</option>
+                            <option value="1000">µA</option><option value="1" selected>mA</option><option value="0.001">A</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Y Min</label><input type="number" id="yMin" value="0" onchange="updatePlots()"></div>
+                    <div class="form-group"><label>Y Max</label><input type="number" id="yMax" value="10" onchange="updatePlots()"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Dual Plot Visualization</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div><div style="text-align: center; font-weight: 600; color: #dc3545; margin-bottom: 10px;">📊 Original Data</div>
+                        <div class="chart-container"><canvas id="dataChartOriginal"></canvas></div></div>
+                    <div><div style="text-align: center; font-weight: 600; color: #28a745; margin-bottom: 10px;">✨ Corrected Data</div>
+                        <div class="chart-container"><canvas id="dataChartCorrected"></canvas></div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Real-time Data Log</div>
+                <div class="data-table-wrapper">
+                    <table><thead><tr><th>#</th><th>Set V</th><th>In V</th><th>Out V</th><th>Current (mA)</th><th>Status</th></tr></thead>
+                    <tbody id="dataTableBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dose Mode -->
+    <div class="app-container" id="doseMode">
+        <div class="header">
+            <button class="back-button" onclick="backToLanding()">← Back</button>
+            <h1>Dose Measurement System</h1>
+            <h2>MMNE Lab, BITS Pilani, Hyderabad</h2>
+        </div>
+
+        <div class="main-container">
+            <div class="card">
+                <div class="card-title">Hardware Connectivity</div>
+                <div class="status-indicator disconnected" id="doseStatusIndicator">
+                    <span id="doseStatusText">Disconnected</span> • <span id="doseDeviceName">-</span>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap: wrap;">
+                    <button class="btn" style="background:#667eea;" onclick="connectBluetooth()">Connect BLE</button>
+                    <button class="btn" style="background:#ffc107; color: #333;" onclick="resetBaseline()">Reset Baseline</button>
+                    <button class="btn" style="background:#dc3545;" onclick="clearData()">Clear All Data</button>
+                    <button class="btn" style="background:#28a745;" onclick="showExportModal()">Export Data</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Baseline Calibration</div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label>Calibration Samples</label>
+                        <input type="number" id="baselineSamples" value="10" min="5" max="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Current Baseline (A)</label>
+                        <input type="number" id="baselineValue" value="0" step="0.0001" readonly style="background: #f0f0f0;">
+                    </div>
+                    <div class="form-group">
+                        <label>Sensitivity (Gy/C)</label>
+                        <input type="number" id="sensitivity" value="0.01" step="0.001" min="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label>Time Interval (s)</label>
+                        <input type="number" id="timeInterval" value="1" step="0.1" min="0.1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Live Dose Monitoring</div>
+                <div class="chart-container"><canvas id="doseChart"></canvas></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Dose Data Log</div>
+                <div class="data-table-wrapper">
+                    <table><thead><tr><th>#</th><th>Time (s)</th><th>Current (A)</th><th>ΔI (A)</th><th>Dose (Gy)</th></tr></thead>
+                    <tbody id="doseTableBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resistance Mode -->
+    <div class="app-container" id="resistanceMode">
+        <div class="header">
+            <button class="back-button" onclick="backToLanding()">← Back</button>
+            <h1>Resistance Measurement System</h1>
+            <h2>MMNE Lab, BITS Pilani, Hyderabad</h2>
+        </div>
+
+        <div class="main-container">
+            <div class="card">
+                <div class="card-title">Hardware Connectivity</div>
+                <div class="status-indicator disconnected" id="resistanceStatusIndicator">
+                    <span id="resistanceStatusText">Disconnected</span> • <span id="resistanceDeviceName">-</span>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap: wrap;">
+                    <button class="btn" style="background:#667eea;" onclick="connectBluetooth()">Connect BLE</button>
+                    <button class="btn" style="background:#dc3545;" onclick="clearData()">Clear All Data</button>
+                    <button class="btn" style="background:#28a745;" onclick="showExportModal()">Export Data</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Upload Baseline File for Comparison</div>
+                <div style="margin-bottom: 15px;">
+                    <label style="font-weight: 600; margin-bottom: 10px; display: block;">Upload Excel File (.xlsx)</label>
+                    <input type="file" id="baselineFileInput" accept=".xlsx,.xls" onchange="handleBaselineUpload(event)" 
+                        style="padding: 10px; border: 2px solid #667eea; border-radius: 6px; width: 100%; cursor: pointer;">
+                    <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px; font-size: 0.9em;">
+                        <strong>📋 File Format:</strong> Excel file with columns: Voltage (V), Current (mA) or Current (A)
+                    </div>
+                </div>
+                <div id="baselineFileStatus" style="padding: 10px; border-radius: 5px; margin-top: 10px; display: none;"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Error Correction & Filtering</div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label><input type="checkbox" id="rEnableOutlierRemoval" checked onchange="updateResistancePlots()"> Remove Outliers</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Outlier Threshold (σ)</label>
+                        <input type="number" id="rOutlierThreshold" value="3" step="0.5" min="1" max="10" onchange="updateResistancePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="rEnableMovingAverage" onchange="updateResistancePlots()"> Moving Average</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Window Size</label>
+                        <input type="number" id="rWindowSize" value="5" step="1" min="3" max="20" onchange="updateResistancePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="rEnableMedianFilter" onchange="updateResistancePlots()"> Median Filter</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Median Window</label>
+                        <input type="number" id="rMedianWindow" value="5" step="2" min="3" max="15" onchange="updateResistancePlots()">
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="rEnableRangeFilter" checked onchange="updateResistancePlots()"> Range Filter</label>
+                    </div>
+                    <div class="form-group">
+                        <label>Max Resistance (Ω)</label>
+                        <input type="number" id="maxResistanceLimit" value="1000000" step="1000" onchange="updateResistancePlots()">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Total Points</div><div style="font-size: 1.5em; font-weight: bold; color: #1e3c72;" id="rStatTotal">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Valid Points</div><div style="font-size: 1.5em; font-weight: bold; color: #28a745;" id="rStatValid">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Filtered Out</div><div style="font-size: 1.5em; font-weight: bold; color: #dc3545;" id="rStatFiltered">0</div></div>
+                    <div style="text-align: center;"><div style="font-size: 0.75em; color: #666;">Error Rate</div><div style="font-size: 1.5em; font-weight: bold; color: #ffc107;" id="rStatErrorRate">0%</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Axis Configuration</div>
+                <div class="controls-grid">
+                    <div class="form-group">
+                        <label>X-Axis (Voltage Source)</label>
+                        <select id="rXAxisColumn" onchange="updateResistancePlots()">
+                            <option value="outputVoltage" selected>Output Voltage</option>
+                            <option value="inputVoltage">Input Voltage</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Voltage Unit</label>
+                        <select id="rVoltageUnit" onchange="updateResistancePlots()">
+                            <option value="1e6">µV</option><option value="1000">mV</option><option value="1" selected>V</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Resistance Unit</label>
+                        <select id="rResistanceUnit" onchange="updateResistancePlots()">
+                            <option value="1" selected>Ω</option><option value="0.001">kΩ</option><option value="0.000001">MΩ</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="showBaselineOverlay" onchange="updateResistancePlots()"> Show Baseline Overlay</label>
+                    </div>
+                </div>
+                <div class="controls-grid">
+                    <div class="form-group"><label>X Min</label><input type="number" id="rXMin" value="0" onchange="updateResistancePlots()"></div>
+                    <div class="form-group"><label>X Max</label><input type="number" id="rXMax" value="5" onchange="updateResistancePlots()"></div>
+                    <div class="form-group"><label>Y Min</label><input type="number" id="rYMin" value="0" onchange="updateResistancePlots()"></div>
+                    <div class="form-group"><label>Y Max</label><input type="number" id="rYMax" value="1000" onchange="updateResistancePlots()"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Resistance vs Voltage Plot</div>
+                <div class="chart-container"><canvas id="resistanceChart"></canvas></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Real-time Data Log</div>
+                <div class="data-table-wrapper">
+                    <table><thead><tr><th>#</th><th>Voltage (V)</th><th>Current (mA)</th><th>Resistance (Ω)</th><th>Status</th></tr></thead>
+                    <tbody id="resistanceTableBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeExportModal()">&times;</span>
+            <div class="modal-header">📥 Export Data</div>
+            
+            <div class="filename-section">
+                <label style="font-weight: 600; margin-bottom: 10px; display: block;">Custom Filename</label>
+                <input type="text" id="customFilename" placeholder="Enter filename" style="width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #ccc;" oninput="updateFilenamePreview()">
+                
+                <div class="naming-template">
+                    <span class="template-chip" onclick="applyTemplate('Sample_A')">Sample_A</span>
+                    <span class="template-chip" onclick="applyTemplate('Test_' + Date.now())">Timestamp</span>
+                </div>
+                
+                <div style="margin-top: 15px;"><strong>Preview:</strong>
+                    <div class="filename-preview" id="filenamePreview">data.xlsx</div>
+                </div>
+            </div>
+            
+            <div class="export-grid">
+                <button class="export-btn" style="background:#28a745;" onclick="exportFile('excel')">📊 Excel</button>
+                <button class="export-btn" style="background:#17a2b8;" onclick="exportFile('csv')">📄 CSV</button>
+                <button class="export-btn" style="background:#dc3545;" onclick="exportFile('pdf')">📑 PDF</button>
+                <button class="export-btn" style="background:#6f42c1;" onclick="exportFile('json')">💾 JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let bluetoothDevice, characteristic;
+        let chartOriginal, chartCorrected, doseChartObj, resistanceChartObj;
+        let measurementData = [];
+        let doseData = [];
+        let resistanceData = [];
+        let baselineResistanceData = [];
+        let readBuffer = "";
+        let currentFileExtension = 'xlsx';
+        let currentMode = null;
+        let baselineCurrents = [];
+        let baselineCurrent = 0;
+
+        function selectMode(mode) {
+            currentMode = mode;
+            document.getElementById('landingPage').style.display = 'none';
+            
+            if (mode === 'iv') {
+                document.getElementById('ivMode').classList.add('active');
+                initIVCharts();
+            } else if (mode === 'dose') {
+                document.getElementById('doseMode').classList.add('active');
+                initDoseChart();
+            } else if (mode === 'resistance') {
+                document.getElementById('resistanceMode').classList.add('active');
+                initResistanceChart();
+            }
+        }
+
+        function backToLanding() {
+            document.getElementById('landingPage').style.display = 'flex';
+            document.getElementById('ivMode').classList.remove('active');
+            document.getElementById('doseMode').classList.remove('active');
+            document.getElementById('resistanceMode').classList.remove('active');
+            currentMode = null;
+            measurementData = [];
+            doseData = [];
+            resistanceData = [];
+        }
+
+        function initIVCharts() {
+            const ctxOriginal = document.getElementById('dataChartOriginal').getContext('2d');
+            chartOriginal = new Chart(ctxOriginal, {
+                type: 'line',
+                data: { datasets: [{ label: 'Raw Data', data: [], borderColor: '#dc3545', backgroundColor: 'rgba(220, 53, 69, 0.1)', borderWidth: 2, pointRadius: 3 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { x: { type: 'linear', title: { display: true, text: 'Voltage (V)' } }, y: { type: 'linear', title: { display: true, text: 'Current (mA)' } } },
+                    plugins: { legend: { display: true, position: 'top' } }
+                }
+            });
+            
+            const ctxCorrected = document.getElementById('dataChartCorrected').getContext('2d');
+            chartCorrected = new Chart(ctxCorrected, {
+                type: 'line',
+                data: { datasets: [{ label: 'Corrected Data', data: [], borderColor: '#28a745', backgroundColor: 'rgba(40, 167, 69, 0.1)', borderWidth: 2, pointRadius: 3 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { x: { type: 'linear', title: { display: true, text: 'Voltage (V)' } }, y: { type: 'linear', title: { display: true, text: 'Current (mA)' } } },
+                    plugins: { legend: { display: true, position: 'top' } }
+                }
+            });
+        }
+
+        function initDoseChart() {
+            const ctx = document.getElementById('doseChart').getContext('2d');
+            doseChartObj = new Chart(ctx, {
+                type: 'line',
+                data: { datasets: [{ label: 'Dose (Gy)', data: [], borderColor: '#667eea', backgroundColor: 'rgba(102, 126, 234, 0.1)', borderWidth: 2 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { x: { title: { display: true, text: 'Time (s)' } }, y: { title: { display: true, text: 'Dose (Gy)' } } }
+                }
+            });
+        }
+
+        function initResistanceChart() {
+            const ctx = document.getElementById('resistanceChart').getContext('2d');
+            resistanceChartObj = new Chart(ctx, {
+                type: 'line',
+                data: { 
+                    datasets: [
+                        { 
+                            label: 'Live Data', 
+                            data: [], 
+                            borderColor: '#667eea', 
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)', 
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#667eea'
+                        },
+                        { 
+                            label: 'Baseline (Uploaded)', 
+                            data: [], 
+                            borderColor: '#dc3545', 
+                            backgroundColor: 'rgba(220, 53, 69, 0.1)', 
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 3,
+                            pointBackgroundColor: '#dc3545',
+                            hidden: true
+                        }
+                    ] 
+                },
+                options: {
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    scales: { 
+                        x: { 
+                            type: 'linear', 
+                            title: { display: true, text: 'Voltage (V)' } 
+                        }, 
+                        y: { 
+                            type: 'linear', 
+                            title: { display: true, text: 'Resistance (Ω)' } 
+                        } 
+                    },
+                    plugins: {
+                        legend: { display: true, position: 'top' }
+                    }
+                }
+            });
+        }
+
+        async function connectBluetooth() {
+            try {
+                bluetoothDevice = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+                });
+                const server = await bluetoothDevice.gatt.connect();
+                const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+                characteristic = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+                
+                await characteristic.startNotifications();
+                characteristic.addEventListener('characteristicvaluechanged', (e) => {
+                    let chunk = new TextDecoder().decode(e.target.value);
+                    readBuffer += chunk;
+                    if (readBuffer.includes("\n")) {
+                        let lines = readBuffer.split("\n");
+                        for (let i = 0; i < lines.length - 1; i++) processLine(lines[i].trim());
+                        readBuffer = lines[lines.length - 1];
+                    }
+                });
+                
+                updateConnectionStatus(true, bluetoothDevice.name);
+            } catch (err) { 
+                console.error(err);
+                alert('Bluetooth connection failed: ' + err.message);
+            }
+        }
+
+        function handleBaselineUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+                    baselineResistanceData = [];
+                    
+                    jsonData.forEach(row => {
+                        // Try to find voltage and current columns (flexible column names)
+                        let voltage = row['Voltage'] || row['Voltage (V)'] || row['voltage'] || row['V'] || row['OutputVoltage_V'] || row['Output Voltage'];
+                        let current = row['Current'] || row['Current (mA)'] || row['current'] || row['I'] || row['OutputCurrent_mA'] || row['Output Current'];
+                        
+                        // Convert current to Amperes if in mA
+                        if (current && current > 0.1) { // Likely in mA
+                            current = current / 1000;
+                        }
+                        
+                        if (voltage !== undefined && current !== undefined && current !== 0) {
+                            const resistance = Math.abs(voltage / current);
+                            if (!isNaN(resistance) && isFinite(resistance)) {
+                                baselineResistanceData.push({ voltage: parseFloat(voltage), resistance: resistance });
+                            }
+                        }
+                    });
+
+                    if (baselineResistanceData.length > 0) {
+                        const status = document.getElementById('baselineFileStatus');
+                        status.style.display = 'block';
+                        status.style.background = '#d4edda';
+                        status.style.color = '#155724';
+                        status.innerHTML = `✅ Baseline file loaded successfully! ${baselineResistanceData.length} data points imported.`;
+                        updateResistancePlots();
+                    } else {
+                        throw new Error('No valid data found in file');
+                    }
+                } catch (error) {
+                    const status = document.getElementById('baselineFileStatus');
+                    status.style.display = 'block';
+                    status.style.background = '#f8d7da';
+                    status.style.color = '#721c24';
+                    status.innerHTML = `❌ Error loading file: ${error.message}. Please check file format.`;
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function updateConnectionStatus(connected, deviceName) {
+            let indicator, statusText, deviceNameEl;
+            
+            if (currentMode === 'iv') {
+                indicator = document.getElementById('ivStatusIndicator');
+                statusText = document.getElementById('ivStatusText');
+                deviceNameEl = document.getElementById('ivDeviceName');
+            } else if (currentMode === 'dose') {
+                indicator = document.getElementById('doseStatusIndicator');
+                statusText = document.getElementById('doseStatusText');
+                deviceNameEl = document.getElementById('doseDeviceName');
+            } else if (currentMode === 'resistance') {
+                indicator = document.getElementById('resistanceStatusIndicator');
+                statusText = document.getElementById('resistanceStatusText');
+                deviceNameEl = document.getElementById('resistanceDeviceName');
+            }
+            
+            if (indicator) {
+                indicator.className = connected ? 'status-indicator connected' : 'status-indicator disconnected';
+                statusText.innerText = connected ? 'Connected' : 'Disconnected';
+                deviceNameEl.innerText = deviceName || '-';
+            }
+        }
+
+        function processLine(line) {
+            const parts = line.split(',');
+            
+            if (currentMode === 'iv' && parts.length >= 4) {
+                const p = {
+                    setVoltage: parseFloat(parts[0]),
+                    inputVoltage: parseFloat(parts[1]),
+                    outputVoltage: parseFloat(parts[2]),
+                    outputCurrent: parseFloat(parts[3]),
+                    timestamp: new Date().toISOString(),
+                    isValid: true,
+                    errorFlags: []
+                };
+                
+                if (isNaN(p.setVoltage) || isNaN(p.inputVoltage) || isNaN(p.outputVoltage) || isNaN(p.outputCurrent)) {
+                    p.isValid = false;
+                    p.errorFlags.push('NaN');
+                }
+                
+                const maxCurrent = parseFloat(document.getElementById('maxCurrentLimit').value);
+                if (Math.abs(p.outputCurrent) > maxCurrent) {
+                    p.errorFlags.push('OverRange');
+                }
+                
+                measurementData.push(p);
+                
+                const tbody = document.getElementById('dataTableBody');
+                const row = tbody.insertRow(0);
+                const statusText = p.isValid ? (p.errorFlags.length > 0 ? '⚠️ ' + p.errorFlags.join(', ') : '✓ OK') : '✗ Invalid';
+                row.className = p.isValid ? '' : 'error-row';
+                row.innerHTML = `<td>${measurementData.length}</td><td>${p.setVoltage.toFixed(4)}</td><td>${p.inputVoltage.toFixed(4)}</td><td>${p.outputVoltage.toFixed(4)}</td><td>${p.outputCurrent.toFixed(6)}</td><td>${statusText}</td>`;
+                
+                if (tbody.rows.length > 100) tbody.deleteRow(100);
+                updatePlots();
+            } else if (currentMode === 'dose' && parts.length >= 1) {
+                const current = parseFloat(parts[0]);
+                
+                if (!isNaN(current)) {
+                    if (baselineCurrents.length < parseInt(document.getElementById('baselineSamples').value)) {
+                        baselineCurrents.push(current);
+                        if (baselineCurrents.length === parseInt(document.getElementById('baselineSamples').value)) {
+                            baselineCurrent = baselineCurrents.reduce((a, b) => a + b) / baselineCurrents.length;
+                            document.getElementById('baselineValue').value = baselineCurrent.toFixed(6);
+                        }
+                    } else {
+                        const deltaI = current - baselineCurrent;
+                        const sensitivity = parseFloat(document.getElementById('sensitivity').value);
+                        const dose = Math.abs(deltaI) * sensitivity;
+                        const timeInterval = parseFloat(document.getElementById('timeInterval').value);
+                        const time = doseData.length * timeInterval;
+                        
+                        doseData.push({ time, current, deltaI, dose });
+                        
+                        const tbody = document.getElementById('doseTableBody');
+                        const row = tbody.insertRow(0);
+                        row.innerHTML = `<td>${doseData.length}</td><td>${time.toFixed(2)}</td><td>${current.toFixed(6)}</td><td>${deltaI.toFixed(6)}</td><td>${dose.toFixed(6)}</td>`;
+                        
+                        if (tbody.rows.length > 100) tbody.deleteRow(100);
+                        updateDoseChart();
+                    }
+                }
+            } else if (currentMode === 'resistance' && parts.length >= 4) {
+                const p = {
+                    setVoltage: parseFloat(parts[0]),
+                    inputVoltage: parseFloat(parts[1]),
+                    outputVoltage: parseFloat(parts[2]),
+                    outputCurrent: parseFloat(parts[3]),
+                    timestamp: new Date().toISOString(),
+                    isValid: true,
+                    errorFlags: []
+                };
+                
+                if (isNaN(p.setVoltage) || isNaN(p.inputVoltage) || isNaN(p.outputVoltage) || isNaN(p.outputCurrent)) {
+                    p.isValid = false;
+                    p.errorFlags.push('NaN');
+                }
+                
+                // Calculate resistance using Ohm's law: R = V / I
+                // Current is in mA, need to convert to A
+                const currentInAmps = p.outputCurrent / 1000;
+                
+                if (currentInAmps !== 0) {
+                    p.resistance = Math.abs(p.outputVoltage / currentInAmps);
+                } else {
+                    p.resistance = Infinity;
+                    p.errorFlags.push('ZeroCurrent');
+                }
+                
+                const maxResistance = parseFloat(document.getElementById('maxResistanceLimit').value);
+                if (!isFinite(p.resistance) || p.resistance > maxResistance) {
+                    p.errorFlags.push('OverRange');
+                }
+                
+                resistanceData.push(p);
+                
+                const tbody = document.getElementById('resistanceTableBody');
+                const row = tbody.insertRow(0);
+                const statusText = p.isValid ? (p.errorFlags.length > 0 ? '⚠️ ' + p.errorFlags.join(', ') : '✓ OK') : '✗ Invalid';
+                row.className = p.isValid ? '' : 'error-row';
+                const resistanceDisplay = isFinite(p.resistance) ? p.resistance.toFixed(2) : '∞';
+                row.innerHTML = `<td>${resistanceData.length}</td><td>${p.outputVoltage.toFixed(4)}</td><td>${p.outputCurrent.toFixed(6)}</td><td>${resistanceDisplay}</td><td>${statusText}</td>`;
+                
+                if (tbody.rows.length > 100) tbody.deleteRow(100);
+                updateResistancePlots();
+            }
+        }
+
+        function removeOutliers(data, threshold) {
+            if (data.length < 3) return data;
+            const values = data.map(d => d.outputCurrent);
+            const mean = values.reduce((a, b) => a + b, 0) / values.length;
+            const variance = values.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / values.length;
+            const stdDev = Math.sqrt(variance);
+            return data.filter(d => Math.abs(d.outputCurrent - mean) <= threshold * stdDev);
+        }
+        
+        function applyMovingAverage(data, windowSize) {
+            if (data.length < windowSize) return data;
+            const result = [];
+            for (let i = 0; i < data.length; i++) {
+                const start = Math.max(0, i - Math.floor(windowSize / 2));
+                const end = Math.min(data.length, i + Math.ceil(windowSize / 2));
+                const window = data.slice(start, end);
+                const avg = window.reduce((sum, d) => sum + d.outputCurrent, 0) / window.length;
+                result.push({ ...data[i], outputCurrent: avg });
+            }
+            return result;
+        }
+        
+        function applyMedianFilter(data, windowSize) {
+            if (data.length < windowSize) return data;
+            const result = [];
+            for (let i = 0; i < data.length; i++) {
+                const start = Math.max(0, i - Math.floor(windowSize / 2));
+                const end = Math.min(data.length, i + Math.ceil(windowSize / 2));
+                const window = data.slice(start, end).map(d => d.outputCurrent).sort((a, b) => a - b);
+                const median = window[Math.floor(window.length / 2)];
+                result.push({ ...data[i], outputCurrent: median });
+            }
+            return result;
+        }
+        
+        function removeResistanceOutliers(data, threshold) {
+            if (data.length < 3) return data;
+            const values = data.map(d => d.resistance).filter(r => isFinite(r));
+            const mean = values.reduce((a, b) => a + b, 0) / values.length;
+            const variance = values.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / values.length;
+            const stdDev = Math.sqrt(variance);
+            return data.filter(d => isFinite(d.resistance) && Math.abs(d.resistance - mean) <= threshold * stdDev);
+        }
+        
+        function applyResistanceMovingAverage(data, windowSize) {
+            if (data.length < windowSize) return data;
+            const result = [];
+            for (let i = 0; i < data.length; i++) {
+                const start = Math.max(0, i - Math.floor(windowSize / 2));
+                const end = Math.min(data.length, i + Math.ceil(windowSize / 2));
+                const window = data.slice(start, end).filter(d => isFinite(d.resistance));
+                const avg = window.reduce((sum, d) => sum + d.resistance, 0) / window.length;
+                result.push({ ...data[i], resistance: avg });
+            }
+            return result;
+        }
+        
+        function applyResistanceMedianFilter(data, windowSize) {
+            if (data.length < windowSize) return data;
+            const result = [];
+            for (let i = 0; i < data.length; i++) {
+                const start = Math.max(0, i - Math.floor(windowSize / 2));
+                const end = Math.min(data.length, i + Math.ceil(windowSize / 2));
+                const window = data.slice(start, end).filter(d => isFinite(d.resistance)).map(d => d.resistance).sort((a, b) => a - b);
+                const median = window[Math.floor(window.length / 2)];
+                result.push({ ...data[i], resistance: median });
+            }
+            return result;
+        }
+        
+        function getCorrectedResistanceData() {
+            let correctedData = resistanceData.filter(d => d.isValid && isFinite(d.resistance));
+            
+            if (document.getElementById('rEnableRangeFilter').checked) {
+                const maxResistance = parseFloat(document.getElementById('maxResistanceLimit').value);
+                correctedData = correctedData.filter(d => d.resistance <= maxResistance);
+            }
+            
+            if (document.getElementById('rEnableOutlierRemoval').checked) {
+                const threshold = parseFloat(document.getElementById('rOutlierThreshold').value);
+                correctedData = removeResistanceOutliers(correctedData, threshold);
+            }
+            
+            if (document.getElementById('rEnableMedianFilter').checked) {
+                const medianWindow = parseInt(document.getElementById('rMedianWindow').value);
+                correctedData = applyResistanceMedianFilter(correctedData, medianWindow);
+            }
+            
+            if (document.getElementById('rEnableMovingAverage').checked) {
+                const windowSize = parseInt(document.getElementById('rWindowSize').value);
+                correctedData = applyResistanceMovingAverage(correctedData, windowSize);
+            }
+            
+            return correctedData;
+        }
+        
+        function getCorrectedData() {
+            let correctedData = measurementData.filter(d => d.isValid);
+            
+            if (document.getElementById('enableRangeFilter').checked) {
+                const maxCurrent = parseFloat(document.getElementById('maxCurrentLimit').value);
+                correctedData = correctedData.filter(d => Math.abs(d.outputCurrent) <= maxCurrent);
+            }
+            
+            if (document.getElementById('enableOutlierRemoval').checked) {
+                const threshold = parseFloat(document.getElementById('outlierThreshold').value);
+                correctedData = removeOutliers(correctedData, threshold);
+            }
+            
+            if (document.getElementById('enableMedianFilter').checked) {
+                const medianWindow = parseInt(document.getElementById('medianWindow').value);
+                correctedData = applyMedianFilter(correctedData, medianWindow);
+            }
+            
+            if (document.getElementById('enableMovingAverage').checked) {
+                const windowSize = parseInt(document.getElementById('windowSize').value);
+                correctedData = applyMovingAverage(correctedData, windowSize);
+            }
+            
+            return correctedData;
+        }
+
+        function updatePlots() {
+            if (measurementData.length === 0) return;
+            
+            const xCol = document.getElementById('xAxisColumn').value;
+            const yCol = document.getElementById('yAxisColumn').value;
+            const xMult = parseFloat(document.getElementById('xUnit').value);
+            const yMult = parseFloat(document.getElementById('yUnit').value);
+            const xMin = parseFloat(document.getElementById('xMin').value);
+            const xMax = parseFloat(document.getElementById('xMax').value);
+            const yMin = parseFloat(document.getElementById('yMin').value);
+            const yMax = parseFloat(document.getElementById('yMax').value);
+
+            const originalData = measurementData.filter(d => d.isValid);
+            const correctedData = getCorrectedData();
+            
+            document.getElementById('statTotal').innerText = measurementData.length;
+            document.getElementById('statValid').innerText = correctedData.length;
+            document.getElementById('statFiltered').innerText = measurementData.length - correctedData.length;
+            const errorRate = measurementData.length > 0 ? ((measurementData.length - correctedData.length) / measurementData.length * 100).toFixed(1) : 0;
+            document.getElementById('statErrorRate').innerText = errorRate + '%';
+            
+            const xLab = document.getElementById('xUnit').options[document.getElementById('xUnit').selectedIndex].text;
+            const yLab = document.getElementById('yUnit').options[document.getElementById('yUnit').selectedIndex].text;
+            
+            chartOriginal.options.scales.x.min = xMin;
+            chartOriginal.options.scales.x.max = xMax;
+            chartOriginal.options.scales.y.min = yMin;
+            chartOriginal.options.scales.y.max = yMax;
+            chartOriginal.options.scales.x.title.text = `Voltage (${xLab})`;
+            chartOriginal.options.scales.y.title.text = `Current (${yLab})`;
+            chartOriginal.data.datasets[0].data = originalData.map(d => ({ x: d[xCol] * xMult, y: d[yCol] * yMult }));
+            
+            chartCorrected.options.scales.x.min = xMin;
+            chartCorrected.options.scales.x.max = xMax;
+            chartCorrected.options.scales.y.min = yMin;
+            chartCorrected.options.scales.y.max = yMax;
+            chartCorrected.options.scales.x.title.text = `Voltage (${xLab})`;
+            chartCorrected.options.scales.y.title.text = `Current (${yLab})`;
+            chartCorrected.data.datasets[0].data = correctedData.map(d => ({ x: d[xCol] * xMult, y: d[yCol] * yMult }));
+            
+            chartOriginal.update('none');
+            chartCorrected.update('none');
+        }
+
+        function updateDoseChart() {
+            doseChartObj.data.datasets[0].data = doseData.map(d => ({ x: d.time, y: d.dose }));
+            doseChartObj.update('none');
+        }
+
+        function updateResistancePlots() {
+            if (resistanceData.length === 0 && baselineResistanceData.length === 0) return;
+            
+            const xCol = document.getElementById('rXAxisColumn').value;
+            const vMult = parseFloat(document.getElementById('rVoltageUnit').value);
+            const rMult = parseFloat(document.getElementById('rResistanceUnit').value);
+            const xMin = parseFloat(document.getElementById('rXMin').value);
+            const xMax = parseFloat(document.getElementById('rXMax').value);
+            const yMin = parseFloat(document.getElementById('rYMin').value);
+            const yMax = parseFloat(document.getElementById('rYMax').value);
+
+            const correctedData = getCorrectedResistanceData();
+            
+            // Update statistics
+            document.getElementById('rStatTotal').innerText = resistanceData.length;
+            document.getElementById('rStatValid').innerText = correctedData.length;
+            document.getElementById('rStatFiltered').innerText = resistanceData.length - correctedData.length;
+            const errorRate = resistanceData.length > 0 ? ((resistanceData.length - correctedData.length) / resistanceData.length * 100).toFixed(1) : 0;
+            document.getElementById('rStatErrorRate').innerText = errorRate + '%';
+            
+            // Update axis labels
+            const vLab = document.getElementById('rVoltageUnit').options[document.getElementById('rVoltageUnit').selectedIndex].text;
+            const rLab = document.getElementById('rResistanceUnit').options[document.getElementById('rResistanceUnit').selectedIndex].text;
+            
+            // Update chart scales
+            resistanceChartObj.options.scales.x.min = xMin;
+            resistanceChartObj.options.scales.x.max = xMax;
+            resistanceChartObj.options.scales.y.min = yMin;
+            resistanceChartObj.options.scales.y.max = yMax;
+            resistanceChartObj.options.scales.x.title.text = `Voltage (${vLab})`;
+            resistanceChartObj.options.scales.y.title.text = `Resistance (${rLab})`;
+            
+            // Update live data
+            resistanceChartObj.data.datasets[0].data = correctedData.map(d => ({
+                x: d[xCol] * vMult,
+                y: d.resistance * rMult
+            }));
+            
+            // Update baseline data
+            const showBaseline = document.getElementById('showBaselineOverlay').checked;
+            resistanceChartObj.data.datasets[1].hidden = !showBaseline || baselineResistanceData.length === 0;
+            resistanceChartObj.data.datasets[1].data = baselineResistanceData.map(d => ({
+                x: d.voltage * vMult,
+                y: d.resistance * rMult
+            }));
+            
+            resistanceChartObj.update('none');
+        }
+
+        function resetBaseline() {
+            baselineCurrents = [];
+            baselineCurrent = 0;
+            document.getElementById('baselineValue').value = '0';
+            alert('Baseline reset! Collecting new baseline samples...');
+        }
+
+        function clearData() {
+            if (confirm('Clear all data?')) {
+                measurementData = [];
+                doseData = [];
+                resistanceData = [];
+                
+                if (currentMode === 'iv') {
+                    chartOriginal.data.datasets[0].data = [];
+                    chartCorrected.data.datasets[0].data = [];
+                    chartOriginal.update();
+                    chartCorrected.update();
+                    document.getElementById('dataTableBody').innerHTML = "";
+                    document.getElementById('statTotal').innerText = '0';
+                    document.getElementById('statValid').innerText = '0';
+                    document.getElementById('statFiltered').innerText = '0';
+                    document.getElementById('statErrorRate').innerText = '0%';
+                } else if (currentMode === 'dose') {
+                    doseChartObj.data.datasets[0].data = [];
+                    doseChartObj.update();
+                    document.getElementById('doseTableBody').innerHTML = "";
+                } else if (currentMode === 'resistance') {
+                    resistanceChartObj.data.datasets[0].data = [];
+                    resistanceChartObj.update();
+                    document.getElementById('resistanceTableBody').innerHTML = "";
+                    document.getElementById('rStatTotal').innerText = '0';
+                    document.getElementById('rStatValid').innerText = '0';
+                    document.getElementById('rStatFiltered').innerText = '0';
+                    document.getElementById('rStatErrorRate').innerText = '0%';
+                }
+            }
+        }
+
+        function showExportModal() {
+            if ((currentMode === 'iv' && measurementData.length === 0) || 
+                (currentMode === 'dose' && doseData.length === 0) ||
+                (currentMode === 'resistance' && resistanceData.length === 0)) {
+                alert('No data to export.');
+                return;
+            }
+            document.getElementById('exportModal').style.display = 'block';
+            updateFilenamePreview();
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').style.display = 'none';
+        }
+
+        function applyTemplate(template) {
+            document.getElementById('customFilename').value = template;
+            updateFilenamePreview();
+        }
+
+        function updateFilenamePreview() {
+            document.getElementById('filenamePreview').textContent = getFilename(currentFileExtension);
+        }
+
+        function getFilename(extension) {
+            const customName = document.getElementById('customFilename').value.trim();
+            const timestamp = Date.now();
+            const mode = currentMode === 'iv' ? 'IV' : currentMode === 'dose' ? 'Dose' : 'Resistance';
+            const baseName = customName || `${mode}_Data_${timestamp}`;
+            return `${baseName.replace(/[/\\:*?"<>|]/g, '_')}.${extension}`;
+        }
+
+        function exportFile(format) {
+            currentFileExtension = format;
+            updateFilenamePreview();
+            
+            switch(format) {
+                case 'excel': exportToExcel(); break;
+                case 'csv': exportToCSV(); break;
+                case 'pdf': exportToPDF(); break;
+                case 'json': exportToJSON(); break;
+            }
+            closeExportModal();
+        }
+
+        function exportToExcel() {
+            let data, ws;
+            
+            if (currentMode === 'iv') {
+                data = getCorrectedData();
+                ws = XLSX.utils.json_to_sheet(data.map((d, i) => ({
+                    Index: i + 1, SetVoltage_V: d.setVoltage, InputVoltage_V: d.inputVoltage,
+                    OutputVoltage_V: d.outputVoltage, OutputCurrent_mA: d.outputCurrent, Timestamp: d.timestamp || ''
+                })));
+            } else if (currentMode === 'dose') {
+                data = doseData;
+                ws = XLSX.utils.json_to_sheet(data.map((d, i) => ({
+                    Index: i + 1, Time_s: d.time, Current_A: d.current, DeltaI_A: d.deltaI, Dose_Gy: d.dose
+                })));
+            } else if (currentMode === 'resistance') {
+                data = getCorrectedResistanceData();
+                ws = XLSX.utils.json_to_sheet(data.map((d, i) => ({
+                    Index: i + 1, 
+                    Voltage_V: d.outputVoltage, 
+                    Current_mA: d.outputCurrent,
+                    Current_A: d.outputCurrent / 1000,
+                    Resistance_Ohm: d.resistance,
+                    Timestamp: d.timestamp || ''
+                })));
+            }
+            
+            const wb = XLSX.utils.book_new();
+            const sheetName = currentMode === 'iv' ? "IV_Data" : currentMode === 'dose' ? "Dose_Data" : "Resistance_Data";
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            XLSX.writeFile(wb, getFilename('xlsx'));
+        }
+
+        function exportToCSV() {
+            let data, csv;
+            
+            if (currentMode === 'iv') {
+                data = getCorrectedData();
+                csv = ['Index,SetVoltage(V),InputVoltage(V),OutputVoltage(V),OutputCurrent(mA),Timestamp'];
+                data.forEach((d, i) => csv.push(`${i+1},${d.setVoltage},${d.inputVoltage},${d.outputVoltage},${d.outputCurrent},${d.timestamp || ''}`));
+            } else if (currentMode === 'dose') {
+                data = doseData;
+                csv = ['Index,Time(s),Current(A),DeltaI(A),Dose(Gy)'];
+                data.forEach((d, i) => csv.push(`${i+1},${d.time},${d.current},${d.deltaI},${d.dose}`));
+            } else if (currentMode === 'resistance') {
+                data = getCorrectedResistanceData();
+                csv = ['Index,Voltage(V),Current(mA),Current(A),Resistance(Ohm),Timestamp'];
+                data.forEach((d, i) => csv.push(`${i+1},${d.outputVoltage},${d.outputCurrent},${d.outputCurrent/1000},${d.resistance},${d.timestamp || ''}`));
+            }
+            
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = getFilename('csv');
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            
+            pdf.setFontSize(18);
+            const title = currentMode === 'iv' ? 'IV Characterization Data' : 
+                         currentMode === 'dose' ? 'Dose Measurement Data' : 
+                         'Resistance Measurement Data';
+            pdf.text(title, 20, 20);
+            pdf.setFontSize(12);
+            pdf.text('MMNE Lab, BITS Pilani, Hyderabad', 20, 30);
+            pdf.text(`Date: ${new Date().toLocaleString()}`, 20, 40);
+            
+            const canvasId = currentMode === 'iv' ? 'dataChartCorrected' : 
+                            currentMode === 'dose' ? 'doseChart' : 
+                            'resistanceChart';
+            const canvas = document.getElementById(canvasId);
+            const imgData = canvas.toDataURL('image/png');
+            pdf.addImage(imgData, 'PNG', 20, 50, 170, 100);
+            
+            pdf.save(getFilename('pdf'));
+        }
+
+        function exportToJSON() {
+            let data;
+            if (currentMode === 'iv') {
+                data = getCorrectedData();
+            } else if (currentMode === 'dose') {
+                data = doseData;
+            } else if (currentMode === 'resistance') {
+                data = getCorrectedResistanceData();
+            }
+            
+            const exportData = {
+                metadata: {
+                    lab: 'MMNE Lab, BITS Pilani, Hyderabad',
+                    mode: currentMode,
+                    exportDate: new Date().toISOString(),
+                    totalMeasurements: data.length
+                },
+                measurements: data
+            };
+            
+            if (currentMode === 'resistance' && baselineResistanceData.length > 0) {
+                exportData.baseline = baselineResistanceData;
+            }
+            
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = getFilename('json');
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('exportModal');
+            if (event.target == modal) closeExportModal();
+        }
+    </script>
+</body>
+</html>
